@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon planner</title>
+<style>
+/* ===== 1. COULEURS : change-les ici ===== */
+:root{
+  color-scheme:light;
+  --fond1:#e9e4fb; --fond2:#fde6ef; --papier:#fffdf8; --encre:#6b5a52; --ecrit:#d9668a;
+  --peche:#fbdcb8; --menthe:#d9ead3; --jaune:#fdf0bd; --ciel:#d6eaf8; --lilas:#e8dcf7; --rose:#fbd9e3;
+  --main:"Segoe Print","Bradley Hand","Comic Sans MS",cursive;
+}
+/* ===== 2. MISE EN PAGE ===== */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"Segoe UI",system-ui,sans-serif;color:var(--encre);background:linear-gradient(135deg,var(--fond1),var(--fond2));display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;border-radius:999px;background:#fff;padding:7px 14px;cursor:pointer;box-shadow:0 2px 6px #0000000f}
+button:hover{background:var(--rose)}
+header{padding:10px 20px 4px;display:flex;flex-direction:column;gap:8px}
+.ligne{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+header input,header select{border:0;border-radius:999px;background:#fff;padding:7px 14px;outline-color:var(--ecrit)}
+#curseur{flex:1;max-width:720px;padding:0;background:transparent;box-shadow:none;accent-color:var(--ecrit)}
+#rapide{flex:1;max-width:620px}
+#message{font-size:13px;min-height:18px;text-align:center}
+main{flex:1;min-height:0;padding:6px 24px 20px;display:flex;justify-content:center;perspective:2400px}
+#livre{position:relative;width:100%;max-width:1400px;height:100%;display:flex;background:#cdbfe8;padding:10px;border-radius:18px;box-shadow:0 18px 50px #5a478033;transform-style:preserve-3d}
+.page{flex:1;min-width:0;height:100%;background:var(--papier);padding:18px 30px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.page.gauche{border-radius:12px 0 0 12px;box-shadow:inset -22px 0 30px -22px #00000035}
+.page.droite{border-radius:0 12px 12px 0;box-shadow:inset 22px 0 30px -22px #00000035}
+h1,h2,h3{font-weight:400;letter-spacing:2px;text-transform:uppercase}
+h1{font-size:28px;font-family:var(--main)} h2{font-size:20px;text-transform:none;color:var(--ecrit);font-family:var(--main)} h3{font-size:13px}
+h2::first-letter{text-transform:uppercase}
+.entete{display:flex;justify-content:space-between;align-items:center;gap:8px}
+/* horaire */
+.horaire{flex:1;min-height:0;overflow-y:auto}
+.heure{display:flex;min-height:calc(100% / 16);border-bottom:1px solid #d9cfc9}
+.heure>span{width:68px;flex:none;font-size:12px;align-self:center;border-right:1px solid #d9cfc9;height:100%;display:flex;align-items:center}
+.case{flex:1;display:flex;flex-wrap:wrap;gap:4px;padding:2px 6px;align-items:center;cursor:text;min-width:0}
+.case:hover{background:#fbd9e333}
+.evt{display:flex;align-items:center;gap:6px;border-radius:8px;padding:0 8px;font-family:var(--main);font-size:13px;max-width:100%}
+.evt b{font-weight:400;font-size:11px}
+.x{background:none;box-shadow:none;padding:0 4px;opacity:.45}
+.x:hover{opacity:1}
+/* colonne droite */
+.boite{border-radius:14px;padding:10px 14px}
+.champ{width:100%;border:0;background:transparent;font-family:var(--main);color:var(--ecrit);outline:none}
+.priorite{background:var(--peche);border-radius:8px;padding:2px 10px;margin-top:5px}
+.taches{background:var(--menthe);flex:1.3;min-height:0;display:flex;flex-direction:column}
+.taches ul{list-style:none;overflow-y:auto;flex:1}
+.taches li{display:flex;align-items:center;gap:8px;font-family:var(--main);color:var(--ecrit);padding:1px 0}
+.taches li span{flex:1;overflow-wrap:anywhere}
+.taches li.fait span{text-decoration:line-through;opacity:.55}
+.taches input[type=checkbox]{accent-color:var(--ecrit);width:15px;height:15px}
+.bas{display:flex;gap:12px;flex:1;min-height:0}
+.bas>div{flex:1;display:flex;flex-direction:column}
+.bas textarea{flex:1;resize:none;line-height:1.7}
+.demain{background:var(--jaune)} .note{border:2px dashed #d9cfc9}
+/* ===== 3. PAGE QUI TOURNE ===== */
+.feuille{position:absolute;top:10px;bottom:10px;width:calc(50% - 10px);transform-style:preserve-3d;transition:transform .7s ease-in-out;z-index:5;pointer-events:none}
+.feuille>.face{position:absolute;inset:0;backface-visibility:hidden}
+.feuille>.face.verso{transform:rotateY(180deg)}
+@media (max-width:800px){body{overflow:auto}main{min-height:1200px}#livre{flex-direction:column}.feuille{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="ligne">
+    <button id="prec" title="Jour précédent">◀</button>
+    <input type="date" id="choixDate" aria-label="Aller à une date">
+    <input type="range" id="curseur" min="-365" max="365" value="0" aria-label="Curseur des dates">
+    <button id="aujourdhui">Aujourd'hui</button>
+    <button id="suiv" title="Jour suivant">▶</button>
+  </div>
+  <form class="ligne" id="ajout">
+    <input id="rapide" placeholder="Ex : demain 14h30 dentiste  ·  lundi de 9h à 11h cours  ·  12/01 acheter un livre" autocomplete="off">
+    <select id="couleur" aria-label="Couleur">
+      <option value="rose">🌸 Rose</option><option value="ciel">💧 Bleu</option><option value="lilas">💜 Lilas</option>
+      <option value="menthe">🌿 Menthe</option><option value="peche">🍑 Pêche</option><option value="jaune">🌼 Jaune</option>
+    </select>
+    <button>Ajouter</button>
+    <button type="button" id="plein">⛶ Plein écran</button>
+    <button type="button" id="exporter">💾 Sauvegarde</button>
+    <button type="button" id="importer">📂 Restaurer</button>
+    <input type="file" id="fichier" accept=".json" hidden>
+  </form>
+  <div id="message" role="status">Astuce : « ! » au début = priorité. Sans heure = liste des tâches. Flèches ← → pour feuilleter.</div>
+</header>
+<main><div id="livre"></div></main>
+
+<script>
+/* ===== DONNÉES : un objet, une entrée par date ===== */
+let donnees = {};
+try { donnees = JSON.parse(localStorage.getItem("planner")) || {}; } catch(e) {}
+
+const $ = id => document.getElementById(id);
+const cle = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const plus = (d,n) => new Date(d.getFullYear(), d.getMonth(), d.getDate()+n, 12);
+const AUJ = plus(new Date(),0);
+let courant = AUJ;
+
+function jour(d){
+  const k = cle(d);
+  return donnees[k] || (donnees[k] = {evts:[], taches:[], prios:["","","",""], demain:"", note:""});
+}
+function sauver(){
+  try { localStorage.setItem("planner", JSON.stringify(donnees)); }
+  catch(e) { $("message").textContent = "Impossible de sauvegarder dans ce navigateur."; }
+}
+// Petite fabrique d'éléments HTML
+function el(balise, classe, texte){
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (texte !== undefined) e.textContent = texte;
+  return e;
+}
+const hm = m => Math.floor(m/60)+"h"+(m%60 ? String(m%60).padStart(2,"0") : "");
+
+/* ===== PAGE DE GAUCHE : les heures ===== */
+function pageGauche(d){
+  const page = el("div","page gauche"), J = jour(d);
+  const tete = el("div","entete");
+  tete.append(el("h1","","Daily plan"), el("h2","", d.toLocaleDateString("fr-BE",{weekday:"long",day:"numeric",month:"long",year:"numeric"})));
+  const horaire = el("div","horaire");
+  const debut = Math.min(6, ...J.evts.map(e => Math.floor(e.debut/60)));
+  const fin = Math.max(22, ...J.evts.map(e => Math.ceil(e.fin/60)));
+  for (let h = debut; h < fin; h++){
+    const ligne = el("div","heure"), zone = el("div","case");
+    ligne.append(el("span","", h+"h – "+(h+1)+"h"), zone);
+    J.evts.filter(e => e.debut < (h+1)*60 && e.fin > h*60).sort((a,b) => a.debut-b.debut).forEach(e => {
+      const bloc = el("div","evt");
+      bloc.style.background = "var(--"+e.couleur+")";
+      const premiere = Math.floor(e.debut/60) === h;
+      bloc.append(el("b","", premiere ? hm(e.debut)+"–"+hm(e.fin) : "↳"), el("span","", e.titre));
+      const x = el("button","x","✕"); x.title = "Supprimer";
+      x.onclick = ev => { ev.stopPropagation(); J.evts.splice(J.evts.indexOf(e),1); sauver(); afficher(); };
+      bloc.append(x); zone.append(bloc);
+    });
+    zone.onclick = ev => {            // clic sur une case vide = écrire dedans
+      if (ev.target !== zone || zone.querySelector("input")) return;
+      const saisie = el("input","champ"); saisie.placeholder = "Écris puis Entrée";
+      saisie.onkeydown = k => {
+        if (k.key === "Escape") return afficher();
+        if (k.key === "Enter" && saisie.value.trim()){
+          J.evts.push({titre:saisie.value.trim(), debut:h*60, fin:(h+1)*60, couleur:$("couleur").value});
+          sauver(); afficher();
+        }
+      };
+      zone.append(saisie); saisie.focus();
+    };
+    horaire.append(ligne);
+  }
+  page.append(tete, el("h3","","Horaire du jour"), horaire);
+  return page;
+}
+
+/* ===== PAGE DE DROITE : priorités, tâches, notes ===== */
+function zoneTexte(balise, valeur, surChangement, indication){
+  const c = el(balise,"champ");
+  if (balise === "textarea") c.textContent = valeur; else c.setAttribute("value", valeur);
+  c.placeholder = indication || "";
+  c.oninput = () => { surChangement(c.value); sauver(); };
+  return c;
+}
+function pageDroite(d){
+  const page = el("div","page droite"), J = jour(d);
+  const prios = el("div"); prios.append(el("h3","","Priorités"));
+  J.prios.forEach((p,i) => {
+    const l = el("div","priorite");
+    l.append(zoneTexte("input", p, v => J.prios[i] = v));
+    prios.append(l);
+  });
+
+  const boite = el("div","boite taches"), liste = el("ul");
+  J.taches.forEach((t,i) => {
+    const li = el("li", t.fait ? "fait" : ""), coche = el("input"), x = el("button","x","✕");
+    coche.type = "checkbox"; if (t.fait) coche.setAttribute("checked","");
+    coche.onchange = () => { t.fait = coche.checked; sauver(); afficher(); };
+    x.title = "Supprimer";
+    x.onclick = () => { J.taches.splice(i,1); sauver(); afficher(); };
+    li.append(coche, el("span","",t.titre), x); liste.append(li);
+  });
+  const nouvelle = el("input","champ"); nouvelle.placeholder = "+ nouvelle tâche (Entrée)";
+  nouvelle.onkeydown = k => {
+    if (k.key === "Enter" && nouvelle.value.trim()){
+      J.taches.push({titre:nouvelle.value.trim(), fait:false}); sauver(); afficher();
+    }
+  };
+  boite.append(el("h3","","À faire"), liste, nouvelle);
+
+  const bas = el("div","bas"), demain = el("div","boite demain"), note = el("div","boite note");
+  demain.append(el("h3","","Pour demain"), zoneTexte("textarea", J.demain, v => J.demain = v, "…"));
+  note.append(el("h3","","Notes"), zoneTexte("textarea", J.note, v => J.note = v, "…"));
+  bas.append(demain, note);
+  page.append(prios, boite, bas);
+  return page;
+}
+
+/* ===== AFFICHAGE ET FEUILLETAGE ===== */
+function majBarre(){
+  $("choixDate").value = cle(courant);
+  const ecart = Math.round((courant - AUJ) / 86400000);
+  $("curseur").value = Math.max(-365, Math.min(365, ecart));
+}
+function afficher(){
+  $("livre").replaceChildren(pageGauche(courant), pageDroite(courant));
+  majBarre();
+}
+let minuterie;
+function aller(d){
+  if (cle(d) === cle(courant)) return;
+  const avant = d > courant, ancien = courant;
+  courant = d;
+  clearTimeout(minuterie);
+  const feuille = el("div","feuille"), recto = el("div","face"), verso = el("div","face verso");
+  feuille.append(recto, verso);
+  const g = pageGauche(d), dr = pageDroite(d);
+  if (avant){   // la page de droite tourne vers la gauche
+    recto.append(pageDroite(ancien)); verso.append(pageGauche(d));
+    feuille.style.left = "50%"; feuille.style.transformOrigin = "left center";
+    $("livre").replaceChildren(pageGauche(ancien), dr, feuille);
+  } else {      // la page de gauche tourne vers la droite
+    recto.append(pageGauche(ancien)); verso.append(pageDroite(d));
+    feuille.style.left = "10px"; feuille.style.transformOrigin = "right center";
+    $("livre").replaceChildren(g, pageDroite(ancien), feuille);
+  }
+  majBarre();
+  feuille.getBoundingClientRect();
+  feuille.style.transform = "rotateY("+(avant ? -180 : 180)+"deg)";
+  minuterie = setTimeout(afficher, 720);
+}
+
+/* ===== AJOUT RAPIDE : comprendre la phrase ===== */
+function comprendre(phrase){
+  let t = " "+phrase.trim()+" ", date = courant, debut = null, fin = null, prio = false;
+  if (t.trim().startsWith("!")){ prio = true; t = " "+t.trim().slice(1)+" "; }
+  const retirer = m => { t = t.replace(m[0], " "); };
+  let m;
+  // la date
+  if ((m = t.match(/\s(après-demain|apres-demain)(?=\s)/i))) { date = plus(AUJ,2); retirer(m); }
+  else if ((m = t.match(/\sdemain(?=\s)/i))) { date = plus(AUJ,1); retirer(m); }
+  else if ((m = t.match(/\saujourd['’]hui(?=\s)/i))) { date = AUJ; retirer(m); }
+  else if ((m = t.match(/\s(?:le )?(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?=\s)/))) {
+    const j = +m[1], mo = +m[2]-1;
+    let a = m[3] ? +m[3] : AUJ.getFullYear();
+    if (!m[3] && new Date(a,mo,j,12) < AUJ) a++;
+    const essai = new Date(a,mo,j,12);
+    if (essai.getDate() !== j || essai.getMonth() !== mo) return {erreur:"Cette date n'existe pas."};
+    date = essai; retirer(m);
+  }
+  else if ((m = t.match(/\s(dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)(?=\s)/i))) {
+    const n = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"].indexOf(m[1].toLowerCase());
+    date = plus(AUJ, (n - AUJ.getDay() + 7) % 7 || 7); retirer(m);
+  }
+  // l'heure : "de 9h à 11h30", "14h30", "à 14:00"
+  const H = "(\\d{1,2})\\s*[h:]\\s*(\\d{2})?";
+  if ((m = t.match(new RegExp("\\s(?:de )?"+H+"\\s*(?:à|a|-|–)\\s*"+H+"(?=\\s)","i")))) {
+    debut = +m[1]*60 + +(m[2]||0); fin = +m[3]*60 + +(m[4]||0); retirer(m);
+  } else if ((m = t.match(new RegExp("\\s(?:à |a )?"+H+"(?=\\s)","i")))) {
+    debut = +m[1]*60 + +(m[2]||0); fin = Math.min(debut+60, 1440); retirer(m);
+  }
+  if (debut !== null && (debut >= 1440 || fin > 1440 || fin <= debut)) return {erreur:"Vérifie l'heure."};
+  const titre = t.replace(/\s+/g," ").trim();
+  if (!titre) return {erreur:"Ajoute un nom à ton événement."};
+  return {titre, date, debut, fin, prio};
+}
+$("ajout").onsubmit = e => {
+  e.preventDefault();
+  const r = comprendre($("rapide").value);
+  if (r.erreur) return $("message").textContent = r.erreur;
+  const J = jour(r.date);
+  if (r.debut !== null) J.evts.push({titre:r.titre, debut:r.debut, fin:r.fin, couleur:$("couleur").value});
+  if (r.prio){
+    const i = J.prios.indexOf("");
+    if (i >= 0) J.prios[i] = r.titre; else if (r.debut === null) J.taches.push({titre:r.titre, fait:false});
+  } else if (r.debut === null) J.taches.push({titre:r.titre, fait:false});
+  sauver();
+  $("rapide").value = "";
+  $("message").textContent = "✓ Ajouté le " + r.date.toLocaleDateString("fr-BE") + (r.debut !== null ? " à " + hm(r.debut) : "");
+  if (cle(r.date) === cle(courant)) afficher(); else aller(r.date);
+};
+
+/* ===== NAVIGATION ===== */
+$("prec").onclick = () => aller(plus(courant,-1));
+$("suiv").onclick = () => aller(plus(courant,1));
+$("aujourdhui").onclick = () => aller(AUJ);
+$("choixDate").onchange = e => { if (e.target.value) aller(new Date(e.target.value+"T12:00")); };
+$("curseur").oninput = e => { courant = plus(AUJ, +e.target.value); clearTimeout(minuterie); afficher(); };
+document.addEventListener("keydown", e => {
+  if (["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName)) return;
+  if (e.key === "ArrowLeft") aller(plus(courant,-1));
+  if (e.key === "ArrowRight") aller(plus(courant,1));
+});
+$("plein").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+
+/* ===== SAUVEGARDE DANS UN FICHIER ===== */
+$("exporter").onclick = () => {
+  const a = el("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(donnees)], {type:"application/json"}));
+  a.download = "planner-sauvegarde.json"; a.click();
+};
+$("importer").onclick = () => $("fichier").click();
+$("fichier").onchange = async e => {
+  try {
+    const lu = JSON.parse(await e.target.files[0].text());
+    const valide = lu && Object.values(lu).every(j => Array.isArray(j.evts) && Array.isArray(j.taches) && Array.isArray(j.prios));
+    if (!valide) throw new Error();
+    if (!confirm("Remplacer le planner actuel par cette sauvegarde ?")) return;
+    donnees = lu; sauver(); afficher();
+  } catch(err) { $("message").textContent = "Ce fichier n'est pas une sauvegarde du planner."; }
+  e.target.value = "";
+};
+
+afficher();
+</script>
+</body>
+</html>
